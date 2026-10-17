@@ -32,6 +32,19 @@ public final class GradeCategory {
         assignments.add(assignment);
     }
 
+    /**
+     * Replaces an assignment's stored values so a user can correct its score.
+     */
+    public void replaceAssignment(int index, Assignment assignment) {
+        if (assignment == null) {
+            throw new IllegalArgumentException("Assignment cannot be null.");
+        }
+        if (index < 0 || index >= assignments.size()) {
+            throw new IndexOutOfBoundsException("Assignment index is out of range.");
+        }
+        assignments.set(index, assignment);
+    }
+
     public String getName() {
         return name;
     }
@@ -67,3 +80,4 @@ public final class GradeCategory {
         return (getEarnedPoints() / getPossiblePoints()) * 100.0;
     }
 }
+
