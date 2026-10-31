@@ -159,54 +159,166 @@ public final class Calculator {
     }
 
     /**
-     * Explores possible outcomes for a course without changing its saved grades.
+     * Lets the user try out scores on a copy of the course, like Canvas's What-If Scores,
+     * so the saved course is never changed.
      */
     private static void runWhatIfScenarios(Scanner scanner, Course course) {
+        Course whatIfCourse = course.copy();
+
         while (true) {
-            System.out.printf("What-if scenarios for %s:%n", course.getName());
-            System.out.println("1) Try a score on a future assignment");
-            System.out.println("2) Find the score needed for a target grade");
-            System.out.println("3) Back to main menu");
+            displayWhatIfScenario(course, whatIfCourse);
+
+            System.out.println();
+            System.out.println("What would you like to try?");
+            System.out.println("1) Change an assignment's score");
+            System.out.println("2) Add a hypothetical assignment");
+            System.out.println("3) Undo one hypothetical score");
+            System.out.println("4) Reset all hypothetical scores");
+            System.out.println("5) Find the score needed for a target grade");
+            System.out.println("6) Back to main menu");
 
             int selection = readInteger(scanner, "Enter selection: ");
             System.out.println();
 
             switch (selection) {
                 case 1:
-                    projectFutureAssignment(scanner, course);
+                    changeWhatIfScore(scanner, whatIfCourse);
                     break;
                 case 2:
-                    findRequiredScore(scanner, course);
+                    addWhatIfAssignment(scanner, whatIfCourse);
                     break;
                 case 3:
+                    undoWhatIfScore(scanner, course, whatIfCourse);
+                    break;
+                case 4:
+                    whatIfCourse = course.copy();
+                    System.out.println("All hypothetical scores were cleared.");
+                    System.out.println();
+                    break;
+                case 5:
+                    findRequiredScore(scanner, whatIfCourse);
+                    break;
+                case 6:
+                    System.out.println("Hypothetical scores were discarded. Your saved scores did not change.");
+                    System.out.println();
                     return;
                 default:
-                    System.out.println("Please choose 1, 2, or 3.");
+                    System.out.println("Please choose a number from 1 to 6.");
                     System.out.println();
             }
         }
     }
 
-    private static void projectFutureAssignment(Scanner scanner, Course course) {
-        GradeCategory category = readCategory(scanner, course.getCategories());
-        double earnedPoints = readNonNegativeDouble(scanner, "Points you might earn: ");
-        double possiblePoints = readPositiveDouble(scanner, "Points possible: ");
+    private static void displayWhatIfScenario(Course course, Course whatIfCourse) {
+        System.out.printf("What-if scenario for %s:%n", course.getName());
 
-        double currentGrade = GradeCalculator.calculateCurrentGrade(course);
-        double projectedGrade = GradeCalculator.calculateWhatIfGrade(
-                course,
-                category,
-                new Assignment("What-if assignment", earnedPoints, possiblePoints));
+        List<GradeCategory> savedCategories = course.getCategories();
+        List<GradeCategory> whatIfCategories = whatIfCourse.getCategories();
+        for (int categoryIndex = 0; categoryIndex < whatIfCategories.size(); categoryIndex++) {
+            GradeCategory category = whatIfCategories.get(categoryIndex);
+            if (category.hasAssignments()) {
+                System.out.printf(
+                        "%s (weight %.2f%%): %.2f%%%n",
+                        category.getName(),
+                        category.getWeightPercent(),
+                        category.getPercentage());
+            } else {
+                System.out.printf(
+                        "%s (weight %.2f%%): not graded yet%n",
+                        category.getName(),
+                        category.getWeightPercent());
+            }
+
+            List<Assignment> assignments = category.getAssignments();
+            for (int index = 0; index < assignments.size(); index++) {
+                Assignment assignment = assignments.get(index);
+                System.out.printf(
+                        "  %s: %.2f / %.2f points%s%n",
+                        assignment.getName(),
+                        assignment.getEarnedPoints(),
+                        assignment.getPossiblePoints(),
+                        describeWhatIfChange(savedCategories.get(categoryIndex), index, assignment));
+            }
+        }
+
+        double savedGrade = GradeCalculator.calculateCurrentGrade(course);
+        double whatIfGrade = GradeCalculator.calculateCurrentGrade(whatIfCourse);
 
         System.out.println();
-        System.out.printf("Current grade: %.2f%% (%s)%n",
-                currentGrade,
-                course.getLetterGrade(currentGrade));
-        System.out.printf("Projected grade: %.2f%% (%s)%n",
-                projectedGrade,
-                course.getLetterGrade(projectedGrade));
-        System.out.printf("Change: %+.2f%%%n", projectedGrade - currentGrade);
-        System.out.println("This scenario was not saved to your course.");
+        System.out.printf("Saved grade: %.2f%% (%s)%n",
+                savedGrade,
+                course.getLetterGrade(savedGrade));
+        System.out.printf("What-if grade: %.2f%% (%s), change %+.2f%%%n",
+                whatIfGrade,
+                course.getLetterGrade(whatIfGrade),
+                whatIfGrade - savedGrade);
+    }
+
+    private static String describeWhatIfChange(
+            GradeCategory savedCategory,
+            int index,
+            Assignment assignment) {
+        if (index >= savedCategory.getAssignments().size()) {
+            return " [what-if: new assignment]";
+        }
+
+        Assignment savedAssignment = savedCategory.getAssignments().get(index);
+        if (savedAssignment.equals(assignment)) {
+            return "";
+        }
+        return String.format(
+                " [what-if: saved score is %.2f / %.2f]",
+                savedAssignment.getEarnedPoints(),
+                savedAssignment.getPossiblePoints());
+    }
+
+    private static void changeWhatIfScore(Scanner scanner, Course whatIfCourse) {
+        GradeCategory category = readCategoryWithAssignments(scanner, whatIfCourse);
+        int index = readAssignmentIndex(scanner, category.getAssignments());
+
+        Assignment assignment = category.getAssignments().get(index);
+        double earnedPoints = readNonNegativeDouble(
+                scanner,
+                String.format(
+                        "What-if points earned (out of %.2f): ",
+                        assignment.getPossiblePoints()));
+
+        category.replaceAssignment(
+                index,
+                new Assignment(
+                        assignment.getName(),
+                        earnedPoints,
+                        assignment.getPossiblePoints()));
+        System.out.println();
+    }
+
+    private static void addWhatIfAssignment(Scanner scanner, Course whatIfCourse) {
+        String assignmentName = readNonBlankLine(scanner, "Assignment name: ");
+        GradeCategory category = readCategory(scanner, whatIfCourse.getCategories());
+        double earnedPoints = readNonNegativeDouble(scanner, "What-if points earned: ");
+        double possiblePoints = readPositiveDouble(scanner, "Points possible: ");
+
+        category.addAssignment(new Assignment(assignmentName, earnedPoints, possiblePoints));
+        System.out.println();
+    }
+
+    private static void undoWhatIfScore(Scanner scanner, Course course, Course whatIfCourse) {
+        GradeCategory category = readCategoryWithAssignments(scanner, whatIfCourse);
+        int index = readAssignmentIndex(scanner, category.getAssignments());
+
+        int categoryIndex = whatIfCourse.getCategories().indexOf(category);
+        List<Assignment> savedAssignments =
+                course.getCategories().get(categoryIndex).getAssignments();
+
+        if (index >= savedAssignments.size()) {
+            category.removeAssignment(index);
+            System.out.println("Hypothetical assignment removed.");
+        } else if (savedAssignments.get(index).equals(category.getAssignments().get(index))) {
+            System.out.println("That assignment already has its saved score.");
+        } else {
+            category.replaceAssignment(index, savedAssignments.get(index));
+            System.out.println("Saved score restored.");
+        }
         System.out.println();
     }
 
@@ -276,38 +388,10 @@ public final class Calculator {
     private static void editAssignmentScores(Scanner scanner, Course course) {
         boolean editAnotherAssignment;
         do {
-            GradeCategory category;
-            do {
-                category = readCategory(scanner, course.getCategories());
-                if (!category.hasAssignments()) {
-                    System.out.println("That category has no assignments to edit. Choose another.");
-                    System.out.println();
-                }
-            } while (!category.hasAssignments());
+            GradeCategory category = readCategoryWithAssignments(scanner, course);
+            int assignmentIndex = readAssignmentIndex(scanner, category.getAssignments());
 
-            List<Assignment> assignments = category.getAssignments();
-            for (int index = 0; index < assignments.size(); index++) {
-                Assignment assignment = assignments.get(index);
-                System.out.printf(
-                        "%d) %s: %.2f / %.2f points%n",
-                        index + 1,
-                        assignment.getName(),
-                        assignment.getEarnedPoints(),
-                        assignment.getPossiblePoints());
-            }
-
-            int assignmentSelection;
-            while (true) {
-                assignmentSelection = readInteger(scanner, "Choose an assignment number: ");
-                if (assignmentSelection >= 1 && assignmentSelection <= assignments.size()) {
-                    break;
-                }
-                System.out.printf(
-                        "Choose a number from 1 to %d.%n",
-                        assignments.size());
-            }
-
-            Assignment existingAssignment = assignments.get(assignmentSelection - 1);
+            Assignment existingAssignment = category.getAssignments().get(assignmentIndex);
             System.out.printf(
                     "Updating %s. Enter its new score below.%n",
                     existingAssignment.getName());
@@ -316,7 +400,7 @@ public final class Calculator {
             double newPossiblePoints = readPositiveDouble(scanner, "New points possible: ");
 
             category.replaceAssignment(
-                    assignmentSelection - 1,
+                    assignmentIndex,
                     new Assignment(
                             existingAssignment.getName(),
                             newEarnedPoints,
@@ -333,6 +417,40 @@ public final class Calculator {
 
         displayCurrentGrade(course);
         System.out.println();
+    }
+
+    private static GradeCategory readCategoryWithAssignments(Scanner scanner, Course course) {
+        while (true) {
+            GradeCategory category = readCategory(scanner, course.getCategories());
+            if (category.hasAssignments()) {
+                return category;
+            }
+            System.out.println("That category has no assignments to edit. Choose another.");
+            System.out.println();
+        }
+    }
+
+    /**
+     * Lists the assignments and returns the zero-based index of the one the user chooses.
+     */
+    private static int readAssignmentIndex(Scanner scanner, List<Assignment> assignments) {
+        for (int index = 0; index < assignments.size(); index++) {
+            Assignment assignment = assignments.get(index);
+            System.out.printf(
+                    "%d) %s: %.2f / %.2f points%n",
+                    index + 1,
+                    assignment.getName(),
+                    assignment.getEarnedPoints(),
+                    assignment.getPossiblePoints());
+        }
+
+        while (true) {
+            int selection = readInteger(scanner, "Choose an assignment number: ");
+            if (selection >= 1 && selection <= assignments.size()) {
+                return selection - 1;
+            }
+            System.out.printf("Choose a number from 1 to %d.%n", assignments.size());
+        }
     }
 
     private static GradeCategory readCategory(
