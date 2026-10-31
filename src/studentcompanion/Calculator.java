@@ -15,6 +15,7 @@ import studentcompanion.service.GradeCalculator;
 public final class Calculator {
 
     private static final double WEIGHT_TOLERANCE = 0.000001;
+    private static final double SCORE_TOLERANCE = 0.000001;
 
     private Calculator() {
         // Launcher class; do not instantiate.
@@ -128,7 +129,8 @@ public final class Calculator {
             System.out.println("What would you like to do?");
             System.out.println("1) Edit assignment scores");
             System.out.println("2) Add another course");
-            System.out.println("3) Exit GradePilot");
+            System.out.println("3) Run what-if scenarios");
+            System.out.println("4) Exit GradePilot");
 
             int selection = readInteger(scanner, "Enter selection: ");
             System.out.println();
@@ -142,13 +144,108 @@ public final class Calculator {
                     addCourses(scanner, courses);
                     break;
                 case 3:
+                    Course courseToTest = readCourse(scanner, courses);
+                    System.out.println();
+                    runWhatIfScenarios(scanner, courseToTest);
+                    break;
+                case 4:
                     System.out.println("Goodbye!");
+                    return;
+                default:
+                    System.out.println("Please choose 1, 2, 3, or 4.");
+                    System.out.println();
+            }
+        }
+    }
+
+    /**
+     * Explores possible outcomes for a course without changing its saved grades.
+     */
+    private static void runWhatIfScenarios(Scanner scanner, Course course) {
+        while (true) {
+            System.out.printf("What-if scenarios for %s:%n", course.getName());
+            System.out.println("1) Try a score on a future assignment");
+            System.out.println("2) Find the score needed for a target grade");
+            System.out.println("3) Back to main menu");
+
+            int selection = readInteger(scanner, "Enter selection: ");
+            System.out.println();
+
+            switch (selection) {
+                case 1:
+                    projectFutureAssignment(scanner, course);
+                    break;
+                case 2:
+                    findRequiredScore(scanner, course);
+                    break;
+                case 3:
                     return;
                 default:
                     System.out.println("Please choose 1, 2, or 3.");
                     System.out.println();
             }
         }
+    }
+
+    private static void projectFutureAssignment(Scanner scanner, Course course) {
+        GradeCategory category = readCategory(scanner, course.getCategories());
+        double earnedPoints = readNonNegativeDouble(scanner, "Points you might earn: ");
+        double possiblePoints = readPositiveDouble(scanner, "Points possible: ");
+
+        double currentGrade = GradeCalculator.calculateCurrentGrade(course);
+        double projectedGrade = GradeCalculator.calculateWhatIfGrade(
+                course,
+                category,
+                new Assignment("What-if assignment", earnedPoints, possiblePoints));
+
+        System.out.println();
+        System.out.printf("Current grade: %.2f%% (%s)%n",
+                currentGrade,
+                course.getLetterGrade(currentGrade));
+        System.out.printf("Projected grade: %.2f%% (%s)%n",
+                projectedGrade,
+                course.getLetterGrade(projectedGrade));
+        System.out.printf("Change: %+.2f%%%n", projectedGrade - currentGrade);
+        System.out.println("This scenario was not saved to your course.");
+        System.out.println();
+    }
+
+    private static void findRequiredScore(Scanner scanner, Course course) {
+        GradeCategory category = readCategory(scanner, course.getCategories());
+        double possiblePoints = readPositiveDouble(scanner, "Points possible: ");
+        double targetGrade = readPositiveDouble(scanner, "Target course grade (%): ");
+
+        double requiredPoints = GradeCalculator.calculateRequiredEarnedPoints(
+                course,
+                category,
+                possiblePoints,
+                targetGrade);
+
+        System.out.println();
+        if (requiredPoints <= 0) {
+            System.out.printf(
+                    "You will reach %.2f%% (%s) with any score on this assignment.%n",
+                    targetGrade,
+                    course.getLetterGrade(targetGrade));
+        } else if (requiredPoints > possiblePoints + SCORE_TOLERANCE) {
+            System.out.printf(
+                    "You would need %.2f / %.2f points (%.2f%%), so %.2f%% (%s) is out of reach "
+                            + "on this assignment without extra credit.%n",
+                    requiredPoints,
+                    possiblePoints,
+                    (requiredPoints / possiblePoints) * 100.0,
+                    targetGrade,
+                    course.getLetterGrade(targetGrade));
+        } else {
+            System.out.printf(
+                    "You need at least %.2f / %.2f points (%.2f%%) to reach %.2f%% (%s).%n",
+                    requiredPoints,
+                    possiblePoints,
+                    (requiredPoints / possiblePoints) * 100.0,
+                    targetGrade,
+                    course.getLetterGrade(targetGrade));
+        }
+        System.out.println();
     }
 
     private static void displayCourses(List<Course> courses) {
