@@ -43,6 +43,17 @@ public final class Course {
         categories.add(category);
     }
 
+    /**
+     * Creates an independent copy so what-if changes never reach the saved course.
+     */
+    public Course copy() {
+        Course copy = new Course(name, gradingScale);
+        for (GradeCategory category : categories) {
+            copy.addCategory(category.copy());
+        }
+        return copy;
+    }
+
     public String getName() {
         return name;
     }

@@ -45,6 +45,22 @@ public final class GradeCategory {
         assignments.set(index, assignment);
     }
 
+    public void removeAssignment(int index) {
+        if (index < 0 || index >= assignments.size()) {
+            throw new IndexOutOfBoundsException("Assignment index is out of range.");
+        }
+        assignments.remove(index);
+    }
+
+    /**
+     * Creates an independent copy so changes to one category never affect the other.
+     */
+    public GradeCategory copy() {
+        GradeCategory copy = new GradeCategory(name, weightPercent);
+        copy.assignments.addAll(assignments);
+        return copy;
+    }
+
     public String getName() {
         return name;
     }
