@@ -1,0 +1,211 @@
+.root {
+    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-font-size: 13px;
+    -fx-background-color: #f3f6fb;
+}
+
+.topbar {
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent #e3e8f0 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.brand-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #14233f;
+}
+
+.muted-text {
+    -fx-text-fill: #69768b;
+}
+
+.sidebar {
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent #e3e8f0 transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+
+.section-kicker {
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #78859a;
+}
+
+.course-list {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.course-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8px;
+    -fx-padding: 5px 4px;
+}
+
+.course-list .list-cell:filled:hover {
+    -fx-background-color: #f1f5fb;
+}
+
+.course-list .list-cell:filled:selected {
+    -fx-background-color: #e9f0ff;
+}
+
+.course-cell-name {
+    -fx-font-weight: 600;
+    -fx-text-fill: #1c2d4a;
+}
+
+.course-cell-grade {
+    -fx-font-size: 11px;
+    -fx-text-fill: #53647e;
+}
+
+.details-page {
+    -fx-background-color: #f3f6fb;
+}
+
+.details-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-border-color: transparent;
+}
+
+.page-title {
+    -fx-font-size: 28px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #14233f;
+}
+
+.grade-badge {
+    -fx-background-color: #e8f6f1;
+    -fx-background-radius: 20px;
+    -fx-padding: 9px 14px;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #187653;
+}
+
+.section-title {
+    -fx-font-size: 17px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #1c2d4a;
+}
+
+.category-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #1c2d4a;
+}
+
+.category-grade {
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #2765d8;
+}
+
+.card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 12px;
+    -fx-border-color: #e6ebf2;
+    -fx-border-radius: 12px;
+}
+
+.assignment-row {
+    -fx-border-color: #edf0f5 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.assignment-name {
+    -fx-font-weight: 600;
+    -fx-text-fill: #263752;
+}
+
+.primary-button {
+    -fx-background-color: #2765d8;
+    -fx-background-radius: 8px;
+    -fx-padding: 10px 16px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #ffffff;
+    -fx-cursor: hand;
+}
+
+.primary-button:hover {
+    -fx-background-color: #1f56bd;
+}
+
+.secondary-button,
+.small-button {
+    -fx-background-color: #eaf0fa;
+    -fx-background-radius: 8px;
+    -fx-padding: 9px 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #24466f;
+    -fx-cursor: hand;
+}
+
+.secondary-button:hover,
+.small-button:hover {
+    -fx-background-color: #dce7f7;
+}
+
+.danger-button,
+.small-danger-button {
+    -fx-background-color: #fff0ef;
+    -fx-background-radius: 8px;
+    -fx-padding: 9px 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #b33c36;
+    -fx-cursor: hand;
+}
+
+.danger-button:hover,
+.small-danger-button:hover {
+    -fx-background-color: #ffe2df;
+}
+
+.small-button,
+.small-danger-button {
+    -fx-padding: 6px 9px;
+    -fx-font-size: 11px;
+}
+
+.status-bar {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #e3e8f0 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.status-text {
+    -fx-font-size: 11px;
+    -fx-text-fill: #69768b;
+}
+
+.empty-state {
+    -fx-background-color: #f3f6fb;
+}
+
+.empty-title {
+    -fx-font-size: 23px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #14233f;
+}
+
+.field-label {
+    -fx-font-weight: 600;
+    -fx-text-fill: #34445f;
+}
+
+.form-error {
+    -fx-text-fill: #b33c36;
+    -fx-font-size: 12px;
+}
+
+.text-field,
+.combo-box {
+    -fx-background-radius: 7px;
+    -fx-border-radius: 7px;
+    -fx-border-color: #d7deea;
+    -fx-padding: 7px 9px;
+}
