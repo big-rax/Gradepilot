@@ -87,6 +87,30 @@
     -fx-text-fill: #187653;
 }
 
+.what-if-badge {
+    -fx-background-color: #fff4e0;
+    -fx-background-radius: 20px;
+    -fx-padding: 9px 14px;
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #8a5300;
+}
+
+.what-if-banner {
+    -fx-background-color: #fff8eb;
+    -fx-background-radius: 10px;
+    -fx-border-color: #f4dcaa;
+    -fx-border-radius: 10px;
+    -fx-padding: 11px 14px;
+    -fx-text-fill: #6b4400;
+}
+
+.what-if-tag {
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #a86500;
+}
+
 .section-title {
     -fx-font-size: 17px;
     -fx-font-weight: 700;

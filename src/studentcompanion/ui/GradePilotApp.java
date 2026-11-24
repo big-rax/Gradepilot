@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 
 import javafx.application.Application;
 import javafx.collections.FXCollections;
@@ -54,6 +55,10 @@ public final class GradePilotApp extends Application {
     private final Label statusLabel = new Label("Your course data is saved on this device.");
 
     private Stage owner;
+
+    // What-if mode works on a copy of the selected course so nothing reaches the save file.
+    private Course whatIfSavedCourse;
+    private Course whatIfCourse;
 
     @Override
     public void start(Stage stage) {
@@ -174,6 +179,12 @@ public final class GradePilotApp extends Application {
     }
 
     private void showCourseDetails(Course course) {
+        if (course != null && course == whatIfSavedCourse) {
+            showWhatIfDetails(whatIfSavedCourse, whatIfCourse);
+            return;
+        }
+        discardWhatIf();
+
         if (course == null) {
             root.setCenter(createEmptyState());
             return;
@@ -199,9 +210,9 @@ public final class GradePilotApp extends Application {
         addAssignment.getStyleClass().add("primary-button");
         addAssignment.setOnAction(event -> addAssignment(course));
 
-        Button whatIf = new Button("What-if score");
+        Button whatIf = new Button("What-if scores");
         whatIf.getStyleClass().add("secondary-button");
-        whatIf.setOnAction(event -> runWhatIf(course));
+        whatIf.setOnAction(event -> startWhatIf(course));
 
         Button neededScore = new Button("Needed score");
         neededScore.getStyleClass().add("secondary-button");
@@ -221,8 +232,11 @@ public final class GradePilotApp extends Application {
         categorySection.getChildren().add(categoriesHeading);
 
         for (int categoryIndex = 0; categoryIndex < course.getCategories().size(); categoryIndex++) {
+            int index = categoryIndex;
             GradeCategory category = course.getCategories().get(categoryIndex);
-            categorySection.getChildren().add(createCategoryCard(course, category, categoryIndex));
+            categorySection.getChildren().add(createCategoryCard(category, assignmentIndex ->
+                    createAssignmentRow(course, index, assignmentIndex,
+                            category.getAssignments().get(assignmentIndex))));
         }
         if (course.getCategories().isEmpty()) {
             Label noCategories = new Label("This course has no categories yet.");
@@ -231,13 +245,86 @@ public final class GradePilotApp extends Application {
         }
 
         page.getChildren().addAll(heading, actions, categorySection);
+        showPage(page);
+    }
+
+    private void showPage(VBox page) {
         ScrollPane scroll = new ScrollPane(page);
         scroll.setFitToWidth(true);
         scroll.getStyleClass().add("details-scroll");
         root.setCenter(scroll);
     }
 
-    private Node createCategoryCard(Course course, GradeCategory category, int categoryIndex) {
+    /**
+     * Shows the course like Canvas's What-If Scores: every change updates the projected grade,
+     * and the saved course is left untouched.
+     */
+    private void showWhatIfDetails(Course savedCourse, Course whatIf) {
+        VBox page = new VBox(18);
+        page.setPadding(new Insets(28, 34, 30, 34));
+        page.getStyleClass().add("details-page");
+
+        Label name = new Label(savedCourse.getName());
+        name.getStyleClass().add("page-title");
+        Label subtitle = new Label("What-if scores");
+        subtitle.getStyleClass().add("muted-text");
+        Label savedGrade = new Label("Saved: " + gradeSummary(savedCourse));
+        savedGrade.getStyleClass().add("grade-badge");
+        Label whatIfGrade = new Label(whatIfGradeSummary(savedCourse, whatIf));
+        whatIfGrade.getStyleClass().add("what-if-badge");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox heading = new HBox(12, new VBox(8, name, subtitle), spacer, savedGrade, whatIfGrade);
+        heading.setAlignment(Pos.CENTER_LEFT);
+
+        Label banner = new Label("Try scores on any assignments, or add hypothetical ones. "
+                + "The what-if grade updates after every change, and nothing here is saved.");
+        banner.getStyleClass().add("what-if-banner");
+        banner.setWrapText(true);
+        banner.setMaxWidth(Double.MAX_VALUE);
+
+        Button addAssignment = new Button("Add hypothetical assignment");
+        addAssignment.getStyleClass().add("primary-button");
+        addAssignment.setOnAction(event -> addWhatIfAssignment());
+
+        Button neededScore = new Button("Needed score");
+        neededScore.getStyleClass().add("secondary-button");
+        neededScore.setOnAction(event -> showNeededScore(whatIfCourse));
+
+        Button reset = new Button("Reset all");
+        reset.getStyleClass().add("secondary-button");
+        reset.setDisable(hasSameScores(savedCourse, whatIf));
+        reset.setOnAction(event -> {
+            whatIfCourse = whatIfSavedCourse.copy();
+            refreshWhatIf("All what-if scores were reset to your saved scores.");
+        });
+
+        Button exit = new Button("Exit what-if");
+        exit.getStyleClass().add("secondary-button");
+        exit.setOnAction(event -> {
+            discardWhatIf();
+            showCourseDetails(courseList.getSelectionModel().getSelectedItem());
+        });
+
+        HBox actions = new HBox(10, addAssignment, neededScore, reset, exit);
+        actions.setAlignment(Pos.CENTER_LEFT);
+        actions.setPadding(new Insets(4, 0, 4, 0));
+
+        VBox categorySection = new VBox(12);
+        categorySection.getChildren().add(sectionHeading("Grade categories"));
+        for (int categoryIndex = 0; categoryIndex < whatIf.getCategories().size(); categoryIndex++) {
+            GradeCategory savedCategory = savedCourse.getCategories().get(categoryIndex);
+            GradeCategory category = whatIf.getCategories().get(categoryIndex);
+            categorySection.getChildren().add(createCategoryCard(category, assignmentIndex ->
+                    createWhatIfAssignmentRow(savedCategory, category, assignmentIndex)));
+        }
+
+        page.getChildren().addAll(heading, banner, actions, categorySection);
+        showPage(page);
+    }
+
+    private Node createCategoryCard(GradeCategory category, IntFunction<Node> createRow) {
         VBox card = new VBox(10);
         card.setPadding(new Insets(16));
         card.getStyleClass().add("card");
@@ -267,9 +354,7 @@ public final class GradePilotApp extends Application {
             for (int assignmentIndex = 0;
                     assignmentIndex < category.getAssignments().size();
                     assignmentIndex++) {
-                Assignment assignment = category.getAssignments().get(assignmentIndex);
-                card.getChildren().add(createAssignmentRow(
-                        course, categoryIndex, assignmentIndex, assignment));
+                card.getChildren().add(createRow.apply(assignmentIndex));
             }
         }
         return card;
@@ -281,6 +366,52 @@ public final class GradePilotApp extends Application {
             int assignmentIndex,
             Assignment assignment) {
 
+        Button edit = new Button("Edit score");
+        edit.getStyleClass().add("small-button");
+        edit.setOnAction(event -> editAssignment(course, categoryIndex, assignmentIndex, assignment));
+
+        Button remove = new Button("Remove");
+        remove.getStyleClass().add("small-danger-button");
+        remove.setOnAction(event -> removeAssignment(course, categoryIndex, assignmentIndex, assignment));
+
+        return assignmentRow(assignment, null, edit, remove);
+    }
+
+    private Node createWhatIfAssignmentRow(
+            GradeCategory savedCategory,
+            GradeCategory category,
+            int assignmentIndex) {
+
+        Assignment assignment = category.getAssignments().get(assignmentIndex);
+        boolean hypothetical = assignmentIndex >= savedCategory.getAssignments().size();
+
+        String note = null;
+        if (hypothetical) {
+            note = "Hypothetical assignment";
+        } else {
+            Assignment savedAssignment = savedCategory.getAssignments().get(assignmentIndex);
+            if (!savedAssignment.equals(assignment)) {
+                note = String.format(
+                        Locale.US,
+                        "What-if score. Saved score: %.2f / %.2f",
+                        savedAssignment.getEarnedPoints(),
+                        savedAssignment.getPossiblePoints());
+            }
+        }
+
+        Button tryScore = new Button("Try a score");
+        tryScore.getStyleClass().add("small-button");
+        tryScore.setOnAction(event -> changeWhatIfScore(category, assignmentIndex));
+
+        Button undo = new Button(hypothetical ? "Remove" : "Undo");
+        undo.getStyleClass().add(hypothetical ? "small-danger-button" : "small-button");
+        undo.setDisable(note == null);
+        undo.setOnAction(event -> undoWhatIfScore(savedCategory, category, assignmentIndex));
+
+        return assignmentRow(assignment, note, tryScore, undo);
+    }
+
+    private static Node assignmentRow(Assignment assignment, String note, Node... controls) {
         Label assignmentName = new Label(assignment.getName());
         assignmentName.getStyleClass().add("assignment-name");
         Label points = new Label(String.format(
@@ -291,18 +422,16 @@ public final class GradePilotApp extends Application {
         points.getStyleClass().add("muted-text");
 
         VBox description = new VBox(3, assignmentName, points);
+        if (note != null) {
+            Label noteLabel = new Label(note);
+            noteLabel.getStyleClass().add("what-if-tag");
+            description.getChildren().add(noteLabel);
+        }
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button edit = new Button("Edit score");
-        edit.getStyleClass().add("small-button");
-        edit.setOnAction(event -> editAssignment(course, categoryIndex, assignmentIndex, assignment));
-
-        Button remove = new Button("Remove");
-        remove.getStyleClass().add("small-danger-button");
-        remove.setOnAction(event -> removeAssignment(course, categoryIndex, assignmentIndex, assignment));
-
-        HBox row = new HBox(10, description, spacer, edit, remove);
+        HBox row = new HBox(10, description, spacer);
+        row.getChildren().addAll(controls);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(9, 0, 0, 0));
         row.getStyleClass().add("assignment-row");
@@ -574,7 +703,8 @@ public final class GradePilotApp extends Application {
             int assignmentIndex,
             Assignment currentAssignment) {
 
-        Optional<Assignment> result = showAssignmentDialog("Edit assignment", currentAssignment);
+        Optional<Assignment> result = showAssignmentDialog(
+                "Edit assignment", "Update the assignment name or score.", currentAssignment);
         if (result.isEmpty()) {
             return;
         }
@@ -656,37 +786,64 @@ public final class GradePilotApp extends Application {
         statusLabel.setText(successMessage);
     }
 
-    private void runWhatIf(Course course) {
+    private void startWhatIf(Course course) {
+        whatIfSavedCourse = course;
+        whatIfCourse = course.copy();
+        statusLabel.setText("What-if mode: try any scores. Nothing is saved until you exit.");
+        showCourseDetails(course);
+    }
+
+    private void discardWhatIf() {
+        if (whatIfSavedCourse == null) {
+            return;
+        }
+        whatIfSavedCourse = null;
+        whatIfCourse = null;
+        statusLabel.setText("What-if scores were discarded. Your saved scores did not change.");
+    }
+
+    /** Redraws the what-if page without losing the user's scroll position. */
+    private void refreshWhatIf(String message) {
+        double scrollPosition = root.getCenter() instanceof ScrollPane pane ? pane.getVvalue() : 0;
+        showWhatIfDetails(whatIfSavedCourse, whatIfCourse);
+        if (root.getCenter() instanceof ScrollPane pane) {
+            pane.setVvalue(scrollPosition);
+        }
+        statusLabel.setText(message);
+    }
+
+    private void addWhatIfAssignment() {
         Optional<AssignmentDraft> result = showAssignmentDraftDialog(
-                "Try a what-if score", course.getCategories(), null);
+                "Add a hypothetical assignment", whatIfCourse.getCategories(), null);
         if (result.isEmpty()) {
             return;
         }
 
         AssignmentDraft draft = result.get();
-        try {
-            double projectedGrade = GradeCalculator.calculateWhatIfGrade(
-                    course, draft.category(), draft.assignment());
-            String current = hasGradedAssignments(course)
-                    ? gradeSummary(course)
-                    : "Not graded yet";
+        draft.category().addAssignment(draft.assignment());
+        refreshWhatIf(draft.assignment().getName() + " was added to the what-if grade.");
+    }
 
-            Alert resultAlert = new Alert(Alert.AlertType.INFORMATION);
-            resultAlert.initOwner(owner);
-            resultAlert.setTitle("What-if result");
-            resultAlert.setHeaderText("Projected grade for " + course.getName());
-            resultAlert.setContentText(String.format(
-                    Locale.US,
-                    "Current grade: %s%nWith %s at %.2f / %.2f points: %.2f%% (%s)",
-                    current,
-                    draft.assignment().getName(),
-                    draft.assignment().getEarnedPoints(),
-                    draft.assignment().getPossiblePoints(),
-                    projectedGrade,
-                    course.getLetterGrade(projectedGrade)));
-            resultAlert.showAndWait();
-        } catch (IllegalArgumentException | IllegalStateException exception) {
-            showError("Could not calculate the what-if grade", exception.getMessage());
+    private void changeWhatIfScore(GradeCategory category, int assignmentIndex) {
+        Optional<Assignment> result = showAssignmentDialog(
+                "Try a what-if score",
+                "Enter a score to try. Your saved score will not change.",
+                category.getAssignments().get(assignmentIndex));
+        if (result.isEmpty()) {
+            return;
+        }
+
+        category.replaceAssignment(assignmentIndex, result.get());
+        refreshWhatIf("What-if grade updated.");
+    }
+
+    private void undoWhatIfScore(GradeCategory savedCategory, GradeCategory category, int assignmentIndex) {
+        if (assignmentIndex >= savedCategory.getAssignments().size()) {
+            category.removeAssignment(assignmentIndex);
+            refreshWhatIf("Hypothetical assignment removed.");
+        } else {
+            category.replaceAssignment(assignmentIndex, savedCategory.getAssignments().get(assignmentIndex));
+            refreshWhatIf("Saved score restored.");
         }
     }
 
@@ -805,11 +962,15 @@ public final class GradePilotApp extends Application {
         return dialog.showAndWait();
     }
 
-    private Optional<Assignment> showAssignmentDialog(String title, Assignment initialAssignment) {
+    private Optional<Assignment> showAssignmentDialog(
+            String title,
+            String header,
+            Assignment initialAssignment) {
+
         Dialog<Assignment> dialog = new Dialog<>();
         dialog.initOwner(owner);
         dialog.setTitle(title);
-        dialog.setHeaderText("Update the assignment name or score.");
+        dialog.setHeaderText(header);
 
         TextField name = new TextField(initialAssignment.getName());
         TextField earned = new TextField(Double.toString(initialAssignment.getEarnedPoints()));
@@ -980,6 +1141,29 @@ public final class GradePilotApp extends Application {
         }
         double grade = GradeCalculator.calculateCurrentGrade(course);
         return String.format(Locale.US, "%.2f%% (%s)", grade, course.getLetterGrade(grade));
+    }
+
+    private static String whatIfGradeSummary(Course savedCourse, Course whatIf) {
+        if (!hasGradedAssignments(whatIf)) {
+            return "What-if: Not graded yet";
+        }
+        String summary = "What-if: " + gradeSummary(whatIf);
+        if (!hasGradedAssignments(savedCourse)) {
+            return summary;
+        }
+        double change = GradeCalculator.calculateCurrentGrade(whatIf)
+                - GradeCalculator.calculateCurrentGrade(savedCourse);
+        return summary + String.format(Locale.US, ", %+.2f%%", change);
+    }
+
+    private static boolean hasSameScores(Course savedCourse, Course whatIf) {
+        for (int index = 0; index < savedCourse.getCategories().size(); index++) {
+            if (!savedCourse.getCategories().get(index).getAssignments()
+                    .equals(whatIf.getCategories().get(index).getAssignments())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void showError(String title, String message) {
