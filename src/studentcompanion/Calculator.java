@@ -159,11 +159,33 @@ public final class Calculator {
             displayCourses(courses);
 
             System.out.println();
+            if (courses.isEmpty()) {
+                System.out.println("No courses are currently saved.");
+                System.out.println("1) Add a course");
+                System.out.println("2) Save and exit GradePilot");
+
+                int selection = readInteger(scanner, "Enter selection: ");
+                System.out.println();
+                if (selection == 1) {
+                    addCourses(scanner, courses);
+                } else if (selection == 2) {
+                    if (saveCourses(courses)) {
+                        System.out.println("Goodbye!");
+                        return;
+                    }
+                } else {
+                    System.out.println("Please choose 1 or 2.");
+                    System.out.println();
+                }
+                continue;
+            }
+
             System.out.println("What would you like to do?");
             System.out.println("1) Edit assignment scores");
             System.out.println("2) Add another course");
             System.out.println("3) Run what-if scenarios");
-            System.out.println("4) Save and exit GradePilot");
+            System.out.println("4) Delete a course");
+            System.out.println("5) Save and exit GradePilot");
 
             int selection = readInteger(scanner, "Enter selection: ");
             System.out.println();
@@ -182,16 +204,45 @@ public final class Calculator {
                     runWhatIfScenarios(scanner, courseToTest);
                     break;
                 case 4:
+                    deleteCourse(scanner, courses);
+                    break;
+                case 5:
                     if (saveCourses(courses)) {
                         System.out.println("Goodbye!");
                         return;
                     }
                     break;
                 default:
-                    System.out.println("Please choose 1, 2, 3, or 4.");
+                    System.out.println("Please choose a number from 1 to 5.");
                     System.out.println();
             }
         }
+    }
+
+    /** Deletes a selected course only after the user confirms the action. */
+    private static void deleteCourse(Scanner scanner, List<Course> courses) {
+        Course courseToDelete = readCourse(scanner, courses);
+        boolean confirmed = readYesOrNo(
+                scanner,
+                "Delete " + courseToDelete.getName()
+                        + " and its saved assignments from this device? (y/n): ");
+        if (!confirmed) {
+            System.out.println("Course deletion canceled.");
+            System.out.println();
+            return;
+        }
+
+        try {
+            if (DATA_STORE.deleteCourse(courses, courseToDelete)) {
+                System.out.println("Course deleted and saved.");
+            } else {
+                System.out.println("That course is no longer in the saved list.");
+            }
+        } catch (IOException exception) {
+            System.out.println("Could not save the deletion: " + exception.getMessage());
+            System.out.println("The course was kept. Check the save location and try again.");
+        }
+        System.out.println();
     }
 
     /**

@@ -135,6 +135,28 @@ public final class StudentDataStore {
         }
     }
 
+    /**
+     * Deletes the selected course from the saved file and the supplied list.
+     * The list is updated only after the replacement save succeeds.
+     *
+     * @return true when the course was found and deleted, otherwise false
+     */
+    public boolean deleteCourse(List<Course> courses, Course course) throws IOException {
+        Objects.requireNonNull(courses, "Courses cannot be null.");
+        Objects.requireNonNull(course, "Course cannot be null.");
+
+        int courseIndex = courses.indexOf(course);
+        if (courseIndex < 0) {
+            return false;
+        }
+
+        List<Course> updatedCourses = new ArrayList<>(courses);
+        updatedCourses.remove(courseIndex);
+        save(updatedCourses);
+        courses.remove(courseIndex);
+        return true;
+    }
+
     private static void put(Properties data, String key, Object value) {
         data.setProperty(key, String.valueOf(value));
     }
